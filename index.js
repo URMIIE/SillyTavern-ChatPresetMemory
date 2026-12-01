@@ -1456,7 +1456,20 @@ function renderBar() {
             // (cpm-bar 클래스를 달아 둬야 프롬프트 그룹이 「목록이 바뀜」으로 보고 다시 그리지 않음)
             const sw = document.createElement('div');
             sw.className = 'cpm-bar cpm-inpf cpm-inpf-switch' + (enabled ? '' : ' cpm-disabled');
-            sw.append(copy.querySelector('.cpm-switch'), copy.querySelector('.cpm-info-btn'));
+            // 자리가 모자라 글자가 두 줄로 접히면 글자 칸 폭이 첫 줄 폭으로 남아, 칸 밖의 ⓘ 가 둘째 줄 끝에서 떨어져 보였음
+            // → ⓘ 를 글자 흐름 끝에 넣어 마지막 줄 바로 뒤에 붙게 함(라벨 안의 버튼은 눌러도 스위치를 켜지 않음)
+            const label = copy.querySelector('.cpm-switch'), info = copy.querySelector('.cpm-info-btn'), text = label.querySelector('.cpm-text');
+            if (text && !text.classList.contains('sr-only')) {
+                // 마지막 낱말과 ⓘ 를 한 덩어리로: 사이에서 줄이 바뀌면 ⓘ 만 다음 줄 맨 앞으로 떨어졌음
+                const words = text.textContent.trimEnd(), cut = words.lastIndexOf(' ') + 1;
+                const tail = document.createElement('span');
+                tail.className = 'cpm-tail';
+                tail.append(words.slice(cut), info);
+                text.replaceChildren(words.slice(0, cut), tail);
+                sw.append(label);
+            } else {
+                sw.append(label, info);
+            }
             toolbar.prepend(sw);
         } else {
             placeOwnBar(host, list, copy);
