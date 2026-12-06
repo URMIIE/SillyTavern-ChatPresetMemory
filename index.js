@@ -457,8 +457,12 @@ const personaLabel = st => st?.avatar ? personaName(st.avatar) + (st.au ? ` · $
 function dropToast(match, ms = 2000) {
     const sweep = () => { for (const el of document.querySelectorAll('#toast-container .toast')) if (match(el)) el.remove(); };
     sweep();
-    const mo = new MutationObserver(sweep);
-    mo.observe(document.body, { childList: true, subtree: true });
+    // 문서 전체 대신 알림 칸이 붙는 자리(body, 열린 창)와 알림 칸의 바로 아래만 봄
+    let box = null;
+    const follow = () => { const c = document.getElementById('toast-container'); if (c && c !== box) { box = c; mo.observe(c, { childList: true }); } };
+    const mo = new MutationObserver(() => { follow(); sweep(); });
+    for (const place of [document.body, ...document.querySelectorAll('dialog[open]')]) mo.observe(place, { childList: true });
+    follow();
     setTimeout(() => mo.disconnect(), ms);
 }
 /** 기억한 페르소나 · 버전으로 → 바꾼 것 설명(없으면 '') — 채팅에 잠근 페르소나가 있으면 그걸 따름 */
