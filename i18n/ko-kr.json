@@ -45,6 +45,7 @@
     "Pick many: drag · Shift+click for a range": "여러 개 고르기: 누른 채 끌기 · Shift+클릭은 범위",
     "has settings": "설정 있음",
     "Applied to ${0} chats. They switch to these settings when opened.": "채팅 ${0}개에 적용했어요. 그 채팅을 열면 이 설정으로 바뀌어요.",
+    "Put ${0} chats back to how they were.": "채팅 ${0}개를 적용하기 전으로 되돌렸어요.",
     "There are no character defaults yet.": "아직 적어 둔 캐릭터별 마지막 설정이 없어요.",
     "Cleared ${0} character defaults.": "캐릭터 ${0}명의 마지막 설정을 지웠어요.",
     "Restored the character defaults.": "캐릭터별 마지막 설정을 되돌렸어요.",

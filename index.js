@@ -758,10 +758,11 @@ async function restore(mem, label, my) {
         for (const [k, v] of cardDone) note(k, v, 'card');
         if (kinds.toggles && settings().restorePreset && mem.preset && nfc(mem.preset) !== nfc(currentPreset())) {
             if (!(await switchPreset(mem.preset))) {
+                // 프리셋만 건너뛰고 나머지(월드인포, 정규식)는 맞춘다: 여기서 멈추면 앞에서 이미 바꾼 연결, 페르소나가 알림도 되돌리기도 없이 남았음
                 toastr.warning(tr`Saved preset "${mem.preset}" was not found.`, tr`Chat Preset Memory`);
-                return;
+            } else {
+                note(tr`Preset`, mem.preset, 'toggles');
             }
-            note(tr`Preset`, mem.preset, 'toggles');
         }
         if (stale()) return;
         if (kinds.toggles) {
@@ -791,6 +792,12 @@ async function restore(mem, label, my) {
 /** 채팅을 열며 바뀐 것을 그 전으로 — 되돌린 상태를 이 채팅이 기억함 */
 async function undoRestore(before, kinds, chatId) {
     if (ctx().getCurrentChatId() !== chatId) return void toastr.warning(tr`You're in another chat now, so this can't be undone.`, tr`Chat Preset Memory`);
+    // 채팅을 여는 일(정규식이 바뀌어 한 번 더 다시 그리는 것까지)이 끝난 뒤에 되돌린다: 그 전에 되돌리면 되돌린 상태를 기억하지 못해(store 가 건너뜀)
+    // 다시 그려지며 도로 맞춰졌음. 길어도 6초까지만 기다림
+    for (let i = 0; i < 60 && !sameChat(); i++) {
+        await new Promise(r => setTimeout(r, 100));
+        if (ctx().getCurrentChatId() !== chatId) return void toastr.warning(tr`You're in another chat now, so this can't be undone.`, tr`Chat Preset Memory`);
+    }
     restoring = true;
     let regexChanged = 0;
     try {
@@ -1312,8 +1319,20 @@ async function showMemory() {
                 const mem = memory(); if (!mem) return;
                 const copy = structuredClone(mem); delete copy.at; delete copy.off;
                 const picked = boxes().filter(x => x.checked).map(x => x.dataset.k);
-                picked.forEach(id => putMemory(id, { ...structuredClone(copy), at: Date.now() }, true, charKey()));   // 이 캐릭터 기억 파일만 씀 — 고른 채팅 파일은 열지도 쓰지도 않음
-                toastr.success(tr`Applied to ${picked.length} chats. They switch to these settings when opened.`, tr`Chat Preset Memory`);
+                // 되돌리기용: 덮기 전 기억(없던 채팅은 undefined)
+                const owner = charKey(), at = Date.now();
+                const old = new Map(picked.map(id => [id, STORE.chats[id] ? structuredClone(STORE.chats[id]) : undefined]));
+                picked.forEach(id => putMemory(id, { ...structuredClone(copy), at }, true, owner));   // 이 캐릭터 기억 파일만 씀: 고른 채팅 파일은 열지도 쓰지도 않음
+                toastr.success(`${tr`Applied to ${picked.length} chats. They switch to these settings when opened.`} <u>${tr`Undo`}</u>`, tr`Chat Preset Memory`, {
+                    escapeHtml: false, timeOut: 8000, extendedTimeOut: 4000,
+                    onclick: () => {
+                        // 그 뒤에 다시 바뀐 채팅(열어서 쓴 채팅)은 건드리지 않음
+                        const back = picked.filter(id => STORE.chats[id]?.at === at);
+                        back.forEach(id => putMemory(id, old.get(id), true, owner));
+                        toastr.info(tr`Put ${back.length} chats back to how they were.`, tr`Chat Preset Memory`);
+                        if (root.isConnected && charKey() === owner) paintCopy(true);
+                    },
+                });
                 paintCopy(true);
             });
         };
